@@ -27,7 +27,7 @@ swift/                     Swift sources and tests
 reference/                 NumPy oracles
 tests/                     pytest
 bench/                     benchmark scripts
-docs/ROADMAP.md            goal, workflow, kernel status, workloads
+docs/ROADMAP.md            goal, workflow, workloads
 ```
 
 The `.metal` file in `kernels/<name>/` is the only copy of that kernel. Python and Swift load that file. Kernel directories whose names start with `_` are ignored, so `_template` is never registered.
@@ -36,7 +36,7 @@ The `.metal` file in `kernels/<name>/` is the only copy of that kernel. Python a
 
 ## Workflow
 
-Each kernel follows the same four steps. [docs/ROADMAP.md](docs/ROADMAP.md) has the longer version and the status of each kernel.
+Each kernel follows the same four steps. [docs/ROADMAP.md](docs/ROADMAP.md) has the longer version.
 
 1. **NumPy reference** in `reference/<name>.py`. This is the math, and it is the oracle the tests check against.
 2. **Metal kernel** in `kernels/<name>/<name>.metal`, called from Python through MLX (`mx.fast.metal_kernel`) and/or PyTorch MPS (`torch.mps.compile_shader`), and checked against the reference on Apple silicon.
