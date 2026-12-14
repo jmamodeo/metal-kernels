@@ -8,7 +8,7 @@ Kernels are chosen by profiling real models and writing a custom kernel only whe
 
 On the SAM 3 detector encoder attention at `[1, 8, 5184, 32]` bf16, MLX is about 2× slower than PyTorch: 9.74 ms versus 4.29 ms per call on an M3 Max (PyTorch 2.15.0, MLX 0.32.4). At head dim 32, MLX's fused SDPA is not used; `mx.fast.scaled_dot_product_attention` falls back to an unfused matmul → softmax → matmul path. Those figures are from the [shape timings](bench/sam3_shapes/results/m3-max-2026-11-18.md) and the [design note](docs/flash-attention-hd32-design.md).
 
-The collection currently has one kernel, [`flash_attention_hd32`](kernels/flash_attention_hd32/README.md): Metal FlashAttention for head dim 32. More kernels get added when profiling finds a gap. Version 7.1 is the current kernel. It launches from MLX and PyTorch MPS, and from the [Swift host](swift/README.md). On one measured configuration — Apple M3 Max, macOS 26.7.3, torch 2.15.0, MLX 0.32.4, at `[1, 8, 5184, 32]` bf16 — it is about 2% faster than MPS SDPA (paired MPS kernel/SDPA median ratio 0.9828, 95% CI [0.9808, 0.9849]; 102 pairs, 10,000 resamples).
+The collection includes [`flash_attention_hd32`](kernels/flash_attention_hd32/README.md): Metal FlashAttention for head dim 32. More kernels get added when profiling finds a gap. Version 7.1 of `flash_attention_hd32` launches from MLX and PyTorch MPS, and from the [Swift host](swift/README.md). On one measured configuration — Apple M3 Max, macOS 26.7.3, torch 2.15.0, MLX 0.32.4, at `[1, 8, 5184, 32]` bf16 — v7.1 is about 2% faster than MPS SDPA (paired MPS kernel/SDPA median ratio 0.9828, 95% CI [0.9808, 0.9849]; 102 pairs, 10,000 resamples).
 
 ```python
 from metal_kernels.flash_attention import flash_attention_hd32
@@ -27,7 +27,7 @@ swift/                     Swift sources and tests
 reference/                 NumPy oracles
 tests/                     pytest
 bench/                     benchmark scripts
-docs/ROADMAP.md            goal, workflow, kernel status, workloads
+docs/ROADMAP.md            goal, workflow, workloads
 ```
 
 The `.metal` file in `kernels/<name>/` is the only copy of that kernel. Python and Swift load that file. Kernel directories whose names start with `_` are ignored, so `_template` is never registered.
@@ -36,7 +36,7 @@ The `.metal` file in `kernels/<name>/` is the only copy of that kernel. Python a
 
 ## Workflow
 
-Each kernel follows the same four steps. [docs/ROADMAP.md](docs/ROADMAP.md) has the longer version and the status of each kernel.
+Each kernel follows the same four steps. [docs/ROADMAP.md](docs/ROADMAP.md) has the longer version.
 
 1. **NumPy reference** in `reference/<name>.py`. This is the math, and it is the oracle the tests check against.
 2. **Metal kernel** in `kernels/<name>/<name>.metal`, called from Python through MLX (`mx.fast.metal_kernel`) and/or PyTorch MPS (`torch.mps.compile_shader`), and checked against the reference on Apple silicon.
@@ -125,7 +125,7 @@ SwiftPM prints `Found unhandled resource at <repo>/kernels` while doing this. Th
 
 ## Results
 
-On one measured configuration — Apple M3 Max, macOS 26.7.3, torch 2.15.0, MLX 0.32.4, at `[1, 8, 5184, 32]` bf16 — the current kernel is about 2% faster than MPS SDPA (paired MPS kernel/SDPA median ratio 0.9828, 95% CI [0.9808, 0.9849]; 102 pairs, 10,000 resamples). Version 7.1 was recorded at 306bcea. bf16 passed the 1.01 gate versus the frozen v7 (MLX 1.0060 [1.0033, 1.0078], MPS 1.0072 [1.0045, 1.0094]). fp32 versus the frozen v6 passed on MLX (1.0036 [1.0022, 1.0071]) and did not pass on MPS (1.0081 [1.0046, 1.0101]; 1.0101 > 1.01). That MPS fp32 miss was accepted as a documented one-off waiver; the rationale is the source-identical v6 fp32 loop and restored Swift fp32 latency (3.990 ms versus v6's 3.985 ms), not proof of equivalence from the CI. The general 1.01 gate is unchanged. This is not a claim that fp32 outperforms v6.
+On one measured configuration — Apple M3 Max, macOS 26.7.3, torch 2.15.0, MLX 0.32.4, at `[1, 8, 5184, 32]` bf16 — v7.1 is about 2% faster than MPS SDPA (paired MPS kernel/SDPA median ratio 0.9828, 95% CI [0.9808, 0.9849]; 102 pairs, 10,000 resamples). Version 7.1 was recorded at 306bcea. bf16 passed the 1.01 gate versus the frozen v7 (MLX 1.0060 [1.0033, 1.0078], MPS 1.0072 [1.0045, 1.0094]). fp32 versus the frozen v6 passed on MLX (1.0036 [1.0022, 1.0071]) and did not pass on MPS (1.0081 [1.0046, 1.0101]; 1.0101 > 1.01). That MPS fp32 miss was accepted as a documented one-off waiver; the rationale is the source-identical v6 fp32 loop and restored Swift fp32 latency (3.990 ms versus v6's 3.985 ms), not proof of equivalence from the CI. The general 1.01 gate is unchanged. This is not a claim that fp32 outperforms v6.
 
 Selected recorded runs at that same bf16 shape, taken from the committed JSONL. v1 is the merged tiled revision, not the earlier 40 ms staging trial. The paired MPS kernel/SDPA intervals are the same figures already recorded for v6, v7 and v7.1.
 
@@ -135,7 +135,7 @@ Selected recorded runs at that same bf16 shape, taken from the committed JSONL. 
 | v1 | 4.123 | 4.168 | — |
 | v6 | 3.837 | 3.803 | 0.9913 [0.9880, 0.9928] |
 | v7 | 3.812 | 3.824 | 0.9798 [0.9788, 0.9807] |
-| v7.1 (current) | 3.797 | 3.794 | 0.9828 [0.9808, 0.9849] |
+| v7.1 | 3.797 | 3.794 | 0.9828 [0.9808, 0.9849] |
 
 The full reviewable table is generated from `bench/results/flash_attention_hd32.jsonl` (append-only recorded runs, including trials that were not kept) by:
 
