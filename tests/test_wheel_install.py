@@ -39,8 +39,7 @@ def test_wheel_vendors_flash_attention_hd32_shader(tmp_path: Path) -> None:
     wheels = list(dist_dir.glob("metal_kernels-*.whl"))
     assert len(wheels) == 1, wheels
     wheel = wheels[0]
-    assert "macosx_" in wheel.name and wheel.name.endswith("_arm64.whl"), wheel.name
-    assert "none-any" not in wheel.name
+    assert wheel.name.endswith("-py3-none-macosx_14_0_arm64.whl"), wheel.name
     with zipfile.ZipFile(wheel) as archive:
         names = archive.namelist()
     shader = "metal_kernels/kernels/flash_attention_hd32/flash_attention_hd32.metal"

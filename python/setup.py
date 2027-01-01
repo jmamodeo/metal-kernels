@@ -96,9 +96,20 @@ class BuildPy(build_py):
 
 class BdistWheel(bdist_wheel):
     def finalize_options(self) -> None:
+        # Set plat_name before finalize so setuptools records it as supplied.
+        # On macOS, an unsupplied macosx plat_name is ignored and replaced
+        # with the interpreter platform, which is macosx_10_13_universal2
+        # for the python.org build.
+        self.plat_name = PLAT_NAME
         super().finalize_options()
         self.root_is_pure = False
         self.plat_name = PLAT_NAME
+
+    def get_tag(self) -> tuple[str, str, str]:
+        # The wheel vendors a compiled metallib and Python sources. It does
+        # not ship a CPython extension, so the tag is py3-none plus the
+        # Apple silicon platform.
+        return ("py3", "none", PLAT_NAME)
 
     def run(self) -> None:
         _require_macos_arm64()

@@ -67,8 +67,7 @@ jobs:
           assert len(wheels) == 1, wheels
           assert len(sdists) == 1, sdists
           wheel = wheels[0]
-          assert "macosx_" in wheel.name and wheel.name.endswith("_arm64.whl"), wheel.name
-          assert "none-any" not in wheel.name
+          assert wheel.name.endswith("-py3-none-macosx_14_0_arm64.whl"), wheel.name
           with zipfile.ZipFile(wheel) as archive:
               names = set(archive.namelist())
           shader = "metal_kernels/kernels/flash_attention_hd32/flash_attention_hd32.metal"
