@@ -83,7 +83,7 @@ jobs:
           python3 -m venv /tmp/metal-kernels-wheel
           /tmp/metal-kernels-wheel/bin/python -m pip install --upgrade pip
           /tmp/metal-kernels-wheel/bin/python -m pip install python/dist/metal_kernels-*.whl
-          /tmp/metal-kernels-wheel/bin/python -m pip install "numpy>=1.24" "pytest>=7" torch mlx
+          /tmp/metal-kernels-wheel/bin/python -m pip install "numpy>=1.24" "pytest>=7" build torch mlx
           # pytest.ini puts python/src on sys.path. Override that so the
           # suite imports the installed wheel, and keep the repository root
           # for the NumPy reference and bench helpers.
