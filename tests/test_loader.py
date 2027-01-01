@@ -14,6 +14,7 @@ from metal_kernels import (
     kernels_root,
     list_kernels,
     metal_source,
+    metallib_path,
 )
 from metal_kernels.__main__ import main
 from metal_kernels.platform import metal_device_available
@@ -42,8 +43,11 @@ def test_metal_device_available_is_false_off_macos():
 def test_checkout_registers_flash_attention_hd32(monkeypatch):
     monkeypatch.delenv("METAL_KERNELS_ROOT", raising=False)
     root = kernels_root()
-    template = (root / "_template" / "kernel.metal").read_text(encoding="utf-8")
-    assert "metal-kernels-template: not a kernel" in template
+    template = root / "_template" / "kernel.metal"
+    # A checkout keeps kernels/_template. The wheel excludes that scaffolding.
+    if template.is_file():
+        text = template.read_text(encoding="utf-8")
+        assert "metal-kernels-template: not a kernel" in text
     assert list_kernels() == ["flash_attention_hd32"]
     with pytest.raises(KernelNotFoundError):
         kernel_dir("_template")
@@ -85,6 +89,8 @@ def test_discovers_one_metal_file_and_skips_drafts(tmp_path, monkeypatch):
 
     assert list_kernels() == ["scale"]
     assert metal_source("scale") == "// scale\n"
+    with pytest.raises(FileNotFoundError, match="metallib"):
+        metallib_path("scale")
     with pytest.raises(KernelNotFoundError):
         kernel_dir("_draft")
     with pytest.raises(KernelNotFoundError):
