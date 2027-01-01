@@ -14,6 +14,7 @@ from metal_kernels import (
     kernels_root,
     list_kernels,
     metal_source,
+    metallib_path,
 )
 from metal_kernels.__main__ import main
 from metal_kernels.platform import metal_device_available
@@ -85,6 +86,8 @@ def test_discovers_one_metal_file_and_skips_drafts(tmp_path, monkeypatch):
 
     assert list_kernels() == ["scale"]
     assert metal_source("scale") == "// scale\n"
+    with pytest.raises(FileNotFoundError, match="metallib"):
+        metallib_path("scale")
     with pytest.raises(KernelNotFoundError):
         kernel_dir("_draft")
     with pytest.raises(KernelNotFoundError):

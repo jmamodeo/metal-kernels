@@ -51,11 +51,13 @@ Installing these packages does not download any model weights.
 
 ### Python
 
-The published package is on PyPI and requires Python 3.10 or newer. This is the primary way to install the collection:
+The published package is on PyPI and requires Python 3.10 or newer on macOS with Apple silicon. This is the primary way to install the collection:
 
 ```bash
 python3 -m pip install metal-kernels
 ```
+
+The PyPI wheel is built for macOS arm64 (`macosx_14_0_arm64`). It vendors the `.metal` sources and a compiled `.metallib` for each kernel.
 
 The base package has no required dependencies and is enough to import the loader. Optional extras add the hosts and tools used to launch or test a kernel:
 
@@ -73,7 +75,11 @@ python3 -m pip install "metal-kernels[torch]"
 
 MLX wheels and the PyTorch MPS backend are macOS only. A kernel's Python launch path imports them when it runs. They are not installed by the base package.
 
-A wheel or sdist install vendors the `.metal` sources inside the package. The loader also honors `METAL_KERNELS_ROOT` when that variable points at a `kernels` directory.
+A wheel or sdist install vendors the `.metal` sources inside the package. The macOS arm64 wheel also vendors the compiled `.metallib`. The loader also honors `METAL_KERNELS_ROOT` when that variable points at a `kernels` directory.
+
+### Release
+
+Set `version` in `python/pyproject.toml`, then push a matching `v*` tag. The [Publish to PyPI](https://github.com/jmamodeo/metal-kernels/actions/workflows/publish.yml) workflow builds the macOS arm64 wheel and the sdist on an Apple silicon runner, runs the test suite against that wheel, and uploads both files with PyPI trusted publishing. The upload runs only for a tag push, and only after the `pypi` environment is approved. `workflow_dispatch` builds and tests the same artifacts and does not publish. No PyPI token is stored in this repository.
 
 #### Development install from a checkout
 

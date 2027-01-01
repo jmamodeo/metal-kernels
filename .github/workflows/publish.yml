@@ -1,34 +1,54 @@
 name: Publish to PyPI
 
-# Runs when a GitHub release is published. The PyPI project is metal-kernels.
-# PyPI trusted publishing (OIDC) signs the upload, so no token is stored in
-# this repository. On PyPI, the trusted publisher is: owner jmamodeo,
+# Builds a macOS arm64 wheel and the sdist, then tests the wheel.
+# Runs on version tags and on workflow_dispatch. PyPI trusted publishing
+# (OIDC) signs the upload, so no token is stored in this repository. The
+# publish job runs only for a tag push, and only after the pypi environment
+# is approved. On PyPI, the trusted publisher is: owner jmamodeo,
 # repository metal-kernels, workflow publish.yml, environment pypi.
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: macOS arm64 wheel
+    # Apple silicon. macos-14 was retired in November 2026; the current
+    # arm64 hosted image is macos-26 (also macos-latest).
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show runner
+        run: uname -m && sw_vers && xcodebuild -version && python3 --version
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Check the release tag matches the package version
+      - name: Check the tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/')
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           version="$(python3 -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('python/pyproject.toml').read_text())['project']['version'])")"
           test "$TAG" = "v$version" || { echo "Tag $TAG does not match version $version"; exit 1; }
+
+      - name: Ensure the Metal compiler is available
+        run: |
+          if ! xcrun -sdk macosx metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun -sdk macosx metal --version
+          fi
 
       - name: Build sdist and wheel
         working-directory: python
@@ -37,6 +57,38 @@ jobs:
           python3 -m pip install build twine
           python3 -m build
           python3 -m twine check --strict dist/*
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          dist = Path("dist")
+          wheels = sorted(dist.glob("metal_kernels-*.whl"))
+          sdists = sorted(dist.glob("metal_kernels-*.tar.gz"))
+          assert len(wheels) == 1, wheels
+          assert len(sdists) == 1, sdists
+          wheel = wheels[0]
+          assert "macosx_" in wheel.name and wheel.name.endswith("_arm64.whl"), wheel.name
+          assert "none-any" not in wheel.name
+          with zipfile.ZipFile(wheel) as archive:
+              names = set(archive.namelist())
+          shader = "metal_kernels/kernels/flash_attention_hd32/flash_attention_hd32.metal"
+          metallib = "metal_kernels/kernels/flash_attention_hd32/flash_attention_hd32.metallib"
+          assert shader in names, names
+          assert metallib in names, names
+          print(wheel.name)
+          print(sdists[0].name)
+          PY
+
+      - name: Test the built wheel
+        run: |
+          python3 -m venv /tmp/metal-kernels-wheel
+          /tmp/metal-kernels-wheel/bin/python -m pip install --upgrade pip
+          /tmp/metal-kernels-wheel/bin/python -m pip install python/dist/metal_kernels-*.whl
+          /tmp/metal-kernels-wheel/bin/python -m pip install "numpy>=1.24" "pytest>=7" torch mlx
+          # pytest.ini puts python/src on sys.path. Override that so the
+          # suite imports the installed wheel, and keep the repository root
+          # for the NumPy reference and bench helpers.
+          /tmp/metal-kernels-wheel/bin/python -m pytest -o pythonpath=.
 
       - uses: actions/upload-artifact@v4
         with:
@@ -45,7 +97,9 @@ jobs:
           if-no-files-found: error
 
   publish:
+    name: Publish to PyPI
     needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     environment:
       name: pypi

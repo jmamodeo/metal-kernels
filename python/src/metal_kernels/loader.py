@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Find Metal kernel sources shared with the Swift package.
 
-Compilation is left to a later change. MLX (``mx.fast.metal_kernel``) and
-PyTorch MPS (``torch.mps.compile_shader``) will take the string returned by
+A macOS arm64 wheel also vendors a compiled ``.metallib`` next to each
+``.metal`` file. MLX (``mx.fast.metal_kernel``) and PyTorch MPS
+(``torch.mps.compile_shader``) take the string returned by
 :func:`metal_source`. Neither backend is imported here.
 """
 
@@ -84,6 +85,23 @@ def metal_source_path(name: str) -> Path:
 def metal_source(name: str) -> str:
     """UTF-8 text of the kernel's ``.metal`` file."""
     return metal_source_path(name).read_text(encoding="utf-8")
+
+
+def metallib_path(name: str) -> Path:
+    """Path of the compiled ``.metallib`` vendored next to the shader.
+
+    Wheel builds on macOS arm64 write this file. A source checkout or sdist
+    install has the ``.metal`` text only, and this raises
+    ``FileNotFoundError``.
+    """
+    source = metal_source_path(name)
+    path = source.with_suffix(".metallib")
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Kernel {name!r} has no compiled metallib at {path}. "
+            "Install the macOS arm64 wheel, or build that wheel on Apple silicon."
+        )
+    return path
 
 
 def _validate_name(name: str) -> None:

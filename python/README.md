@@ -6,9 +6,9 @@ Python package for [metal-kernels](https://github.com/jmamodeo/metal-kernels), a
 python3 -m pip install metal-kernels
 ```
 
-The base package has no required dependencies. Optional extras (`mlx`, `torch`, `reference`, `dev`, `mac`) are listed in the [repository README](https://github.com/jmamodeo/metal-kernels#install). From a checkout, the development install is `python3 -m pip install -e "./python[dev]"` at the repository root.
+The package requires macOS on Apple silicon and Python 3.10 or newer. The PyPI wheel is `macosx_14_0_arm64`. The base package has no required dependencies. Optional extras (`mlx`, `torch`, `reference`, `dev`, `mac`) are listed in the [repository README](https://github.com/jmamodeo/metal-kernels#install). From a checkout, the development install is `python3 -m pip install -e "./python[dev]"` at the repository root.
 
-The `.metal` file in [`kernels/`](https://github.com/jmamodeo/metal-kernels/tree/main/kernels) is the only copy of each shader. The package vendors that source and returns its text on import. It does not import MLX or PyTorch. A kernel's launch module compiles the source on first launch, through MLX or PyTorch MPS.
+The `.metal` file in [`kernels/`](https://github.com/jmamodeo/metal-kernels/tree/main/kernels) is the only copy of each shader. The package vendors that source and returns its text on import. The macOS arm64 wheel also vendors a compiled `.metallib`. It does not import MLX or PyTorch. A kernel's launch module compiles the source on first launch, through MLX or PyTorch MPS.
 
 ```python
 from metal_kernels.flash_attention import flash_attention_hd32
